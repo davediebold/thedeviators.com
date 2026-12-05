@@ -340,3 +340,10 @@ em { font-style: italic; }
 }
 
 .shows__updated { margin-top: 16px; color: var(--accent-tint); font-size: 13px; }
+
+/* Manual gig posters: show the whole artwork, including on mobile. */
+.show--poster { grid-template-columns: 160px 180px minmax(0, 1fr) auto; }
+.show--poster .show__img { aspect-ratio: auto; overflow: visible; }
+.show--poster .show__img img { height: auto; object-fit: contain; }
+@media (max-width: 900px) { .show--poster { grid-template-columns: 145px minmax(0, 1fr); } .show--poster .show__img { width: 145px; } }
+@media (max-width: 520px) { .show--poster { grid-template-columns: minmax(0, 1fr); grid-template-areas: "date" "img" "body" "cta"; } .show--poster .show__img { display:block; width: min(100%, 300px); } }

@@ -37,25 +37,26 @@
       })
       .then(function (data) {
         if (!Array.isArray(data.events)) throw new Error('Invalid events');
-        var events = data.events.filter(function (event) {
+        renderShows(data);
+      }).catch(function () { renderShows({events: []}, true); });
+  }
+
+  function renderShows(data, unavailable) {
+        var manualEvents = [{"id":"punks-for-peace-2027-01-23","title":"Punks for Peace: The Deviators & The Remains","start_local":"2027-01-23T20:00:00","timezone":"Europe/Dublin","venue_name":"Annesley House, North Strand","city":"Dublin","price":"€15/€12","image":"/img/punks-for-peace-2027.jpg","url":"https://powertik.com/","provider":"PowerTik","poster":true}];
+        var events = data.events.concat(manualEvents).filter(function (event) {
           var today = new Intl.DateTimeFormat('sv-SE', {timeZone:event.timezone || 'Europe/Dublin'}).format(new Date());
           return event.start_local && event.start_local.slice(0,10) >= today;
-        });
+        }).sort(function (a,b) { return a.start_local.localeCompare(b.start_local); });
         feeds.forEach(function (feed) {
           feed.replaceChildren();
           var limit = Number(feed.dataset.limit) || events.length;
-          if (!events.length) feed.appendChild(element('p', 'shows__empty', 'No upcoming shows announced.'));
+          if (!events.length) feed.appendChild(element('p', 'shows__empty', unavailable ? 'Show details are temporarily unavailable.' : 'No upcoming shows announced.'));
           events.slice(0, limit).forEach(function (event) { feed.appendChild(eventCard(event)); });
         });
         document.querySelectorAll('[data-events-updated]').forEach(function (label) {
           var fetched = new Date(data.fetched_at);
           label.textContent = Number.isNaN(fetched.getTime()) ? '' : 'Updated ' + fetched.toLocaleDateString('en-IE', {day:'numeric',month:'short',year:'numeric',timeZone:'Europe/Dublin'});
         });
-      }).catch(function () {
-        feeds.forEach(function (feed) {
-          feed.replaceChildren(element('p', 'shows__empty', 'Show details are temporarily unavailable.'));
-        });
-      });
   }
 
   function element(tag, className, text) {
@@ -66,7 +67,7 @@
   }
 
   function eventCard(event) {
-    var row = element('article', 'show');
+    var row = element('article', event.poster ? 'show show--poster' : 'show');
     var date = element('div', 'show__date');
     // Use the venue's calendar date, without shifting it to the visitor's timezone.
     var day = new Date(event.start_local.slice(0,10) + 'T12:00:00Z');
@@ -79,12 +80,18 @@
     } else date.textContent = 'Date to be announced';
     row.appendChild(date);
     var picture = element('div', 'show__img');
-    if (event.image && /^https:\/\//.test(event.image)) {
+    if (event.image && (/^https:\/\//.test(event.image) || (event.poster && /^\/img\/[a-z0-9-]+\.jpg$/.test(event.image)))) {
       var image = document.createElement('img');
       image.src = event.image;
       image.alt = '';
       image.loading = 'lazy';
-      picture.appendChild(image);
+      if (event.poster) {
+        image.alt = 'Punks for Peace gig poster';
+        var posterLink = element('a', 'show__poster-link');
+        posterLink.href = event.image; posterLink.target = '_blank'; posterLink.rel = 'noopener';
+        posterLink.setAttribute('aria-label', 'View full gig poster');
+        posterLink.appendChild(image); picture.appendChild(posterLink);
+      } else picture.appendChild(image);
     }
     row.appendChild(picture);
     var body = element('div', 'show__body');
@@ -96,10 +103,12 @@
     var link = element('a', 'btn btn--dark', event.sold_out ? 'Sold out · details ↗' : 'Tickets ↗');
     var url;
     try { url = new URL(event.url); } catch (_) { url = null; }
-    link.href = url && url.protocol === 'https:' && /(^|\.)eventbrite\.(ie|com)$/.test(url.hostname) ? url.href : 'https://www.eventbrite.ie/o/120962217576';
+    var isPowerTik = event.provider === 'PowerTik' && url && url.protocol === 'https:' && /(^|\.)powertik\.com$/.test(url.hostname);
+    link.href = isPowerTik || (url && url.protocol === 'https:' && /(^|\.)eventbrite\.(ie|com)$/.test(url.hostname)) ? url.href : 'https://www.eventbrite.ie/o/120962217576';
+    if (isPowerTik) link.textContent = 'PowerTik ↗';
     link.target = '_blank';
     link.rel = 'noopener';
-    link.setAttribute('aria-label', (event.sold_out ? 'Sold out: ' : 'Tickets for ') + event.title + ' on Eventbrite');
+    link.setAttribute('aria-label', (event.sold_out ? 'Sold out: ' : 'Tickets for ') + event.title + (isPowerTik ? ' on PowerTik' : ' on Eventbrite'));
     cta.appendChild(link);
     row.appendChild(cta);
     return row;
